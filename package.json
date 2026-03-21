@@ -1,0 +1,20 @@
+{
+  "name": "automate-communication",
+  "version": "1.0.0",
+  "description": "Automacao de mensagens diarias para clientes - envio automatico por dia da semana",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "send": "node src/send-now.js",
+    "dashboard": "node src/dashboard.js",
+    "test": "node src/test.js",
+    "init-db": "node src/init-db.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.9.0",
+    "dotenv": "^16.4.0",
+    "express": "^4.18.0"
+  }
+}
