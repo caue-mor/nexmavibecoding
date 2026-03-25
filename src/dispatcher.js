@@ -2,7 +2,7 @@ const { listarClientesAtivos } = require('./clientes');
 const { getTipoDia, isDiaUtil, montarMensagem } = require('./templates');
 const { enviarMensagem } = require('./sender');
 const { registrarEnvio, resumoDiario } = require('./log');
-const { getDb } = require('./db');
+const { getProvider } = require('./db-provider');
 
 /**
  * Executa o disparo de mensagens para todos os clientes ativos.
@@ -21,8 +21,8 @@ async function executarDisparo() {
   }
 
   // Verificar se envios estão pausados
-  const db = getDb();
-  const pausado = db.prepare("SELECT valor FROM config WHERE chave = 'envios_pausados'").get();
+  const db = getProvider();
+  const pausado = await db.getConfig('envios_pausados');
   if (pausado && pausado.valor === 'true') {
     console.log('Envios estão PAUSADOS. Nenhum envio realizado.');
     return { enviados: 0, motivo: 'pausado' };
@@ -33,7 +33,7 @@ async function executarDisparo() {
   console.log(`Dia da semana: ${diaSemana} → tipo: ${tipoDia}`);
 
   // Buscar clientes ativos
-  const clientes = listarClientesAtivos();
+  const clientes = await listarClientesAtivos();
   console.log(`Clientes ativos encontrados: ${clientes.length}`);
 
   if (clientes.length === 0) {
@@ -46,12 +46,12 @@ async function executarDisparo() {
 
   // Enviar para cada cliente
   for (const cliente of clientes) {
-    const mensagem = montarMensagem(tipoDia, cliente);
+    const mensagem = await montarMensagem(tipoDia, cliente);
 
     try {
       await enviarMensagem(cliente, mensagem);
 
-      registrarEnvio({
+      await registrarEnvio({
         clienteId: cliente.id,
         clienteNome: cliente.nome,
         canal: cliente.canal,
@@ -62,7 +62,7 @@ async function executarDisparo() {
       sucessos++;
       console.log(`  ✓ ${cliente.nome} (${cliente.canal})`);
     } catch (err) {
-      registrarEnvio({
+      await registrarEnvio({
         clienteId: cliente.id,
         clienteNome: cliente.nome,
         canal: cliente.canal,
@@ -76,7 +76,7 @@ async function executarDisparo() {
     }
   }
 
-  const resumo = resumoDiario();
+  const resumo = await resumoDiario();
   console.log(`\nResumo: ${sucessos} enviados, ${falhas} falhas (${resumo.taxaSucesso} sucesso)`);
 
   return { enviados: sucessos, falhas, resumo };

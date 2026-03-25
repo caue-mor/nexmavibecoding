@@ -1,54 +1,27 @@
-const { getDb } = require('./db');
+const { getProvider } = require('./db-provider');
 
-function listarClientesAtivos() {
-  const db = getDb();
-  return db.prepare(
-    'SELECT * FROM clientes WHERE ativo = 1 AND aceita_mensagem = 1 ORDER BY nome'
-  ).all();
+async function listarClientesAtivos() {
+  return getProvider().listarClientesAtivos();
 }
 
-function listarTodosClientes() {
-  const db = getDb();
-  return db.prepare('SELECT * FROM clientes ORDER BY nome').all();
+async function listarTodosClientes() {
+  return getProvider().listarTodosClientes();
 }
 
-function buscarCliente(id) {
-  const db = getDb();
-  return db.prepare('SELECT * FROM clientes WHERE id = ?').get(id);
+async function buscarCliente(id) {
+  return getProvider().buscarCliente(id);
 }
 
-function criarCliente({ nome, telefone, email, canal, responsavel }) {
-  const db = getDb();
-  return db.prepare(
-    `INSERT INTO clientes (nome, telefone, email, canal, responsavel)
-     VALUES (?, ?, ?, ?, ?)`
-  ).run(nome, telefone || null, email || null, canal || 'email', responsavel || null);
+async function criarCliente({ nome, telefone, email, canal, responsavel }) {
+  return getProvider().criarCliente({ nome, telefone, email, canal, responsavel });
 }
 
-function atualizarCliente(id, campos) {
-  const db = getDb();
-  const sets = [];
-  const values = [];
-
-  for (const [chave, valor] of Object.entries(campos)) {
-    if (['nome', 'telefone', 'email', 'canal', 'ativo', 'aceita_mensagem', 'responsavel'].includes(chave)) {
-      sets.push(`${chave} = ?`);
-      values.push(valor);
-    }
-  }
-
-  if (sets.length === 0) return null;
-
-  sets.push("atualizado_em = datetime('now', 'localtime')");
-  values.push(id);
-
-  return db.prepare(
-    `UPDATE clientes SET ${sets.join(', ')} WHERE id = ?`
-  ).run(...values);
+async function atualizarCliente(id, campos) {
+  return getProvider().atualizarCliente(id, campos);
 }
 
-function desativarCliente(id) {
-  return atualizarCliente(id, { ativo: 0 });
+async function desativarCliente(id) {
+  return getProvider().desativarCliente(id);
 }
 
 module.exports = {

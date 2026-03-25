@@ -4,102 +4,130 @@
  */
 require('dotenv').config();
 const express = require('express');
-const { initializeDatabase, getDb } = require('./db');
+const { getProvider } = require('./db-provider');
 const { listarTodosClientes, criarCliente, atualizarCliente } = require('./clientes');
 const { listarTemplates, atualizarTemplate } = require('./templates');
 const { buscarLogs, resumoDiario } = require('./log');
 const { executarDisparo } = require('./dispatcher');
 
-initializeDatabase();
+async function startDashboard() {
+  const db = getProvider();
+  await db.initialize();
+  console.log(`Banco inicializado (provider: ${db.name}).`);
 
-const app = express();
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+  const app = express();
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
 
-// ==================== API ====================
+  // ==================== API ====================
 
-// --- Clientes ---
-app.get('/api/clientes', (req, res) => {
-  res.json(listarTodosClientes());
-});
+  // --- Clientes ---
+  app.get('/api/clientes', async (req, res) => {
+    try {
+      res.json(await listarTodosClientes());
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-app.post('/api/clientes', (req, res) => {
-  try {
-    const result = criarCliente(req.body);
-    res.json({ id: result.lastInsertRowid });
-  } catch (err) {
-    res.status(400).json({ erro: err.message });
-  }
-});
+  app.post('/api/clientes', async (req, res) => {
+    try {
+      const result = await criarCliente(req.body);
+      res.json({ id: result.id });
+    } catch (err) {
+      res.status(400).json({ erro: err.message });
+    }
+  });
 
-app.put('/api/clientes/:id', (req, res) => {
-  try {
-    atualizarCliente(parseInt(req.params.id), req.body);
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(400).json({ erro: err.message });
-  }
-});
+  app.put('/api/clientes/:id', async (req, res) => {
+    try {
+      await atualizarCliente(parseInt(req.params.id), req.body);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ erro: err.message });
+    }
+  });
 
-// --- Templates ---
-app.get('/api/templates', (req, res) => {
-  res.json(listarTemplates());
-});
+  // --- Templates ---
+  app.get('/api/templates', async (req, res) => {
+    try {
+      res.json(await listarTemplates());
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-app.put('/api/templates/:tipoDia', (req, res) => {
-  try {
-    atualizarTemplate(req.params.tipoDia, req.body.mensagem);
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(400).json({ erro: err.message });
-  }
-});
+  app.put('/api/templates/:tipoDia', async (req, res) => {
+    try {
+      await atualizarTemplate(req.params.tipoDia, req.body.mensagem);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ erro: err.message });
+    }
+  });
 
-// --- Logs ---
-app.get('/api/logs', (req, res) => {
-  res.json(buscarLogs({
-    data: req.query.data,
-    status: req.query.status,
-    limite: req.query.limite ? parseInt(req.query.limite) : 100,
-  }));
-});
+  // --- Logs ---
+  app.get('/api/logs', async (req, res) => {
+    try {
+      res.json(await buscarLogs({
+        data: req.query.data,
+        status: req.query.status,
+        limite: req.query.limite ? parseInt(req.query.limite) : 100,
+      }));
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-app.get('/api/resumo', (req, res) => {
-  res.json(resumoDiario(req.query.data));
-});
+  app.get('/api/resumo', async (req, res) => {
+    try {
+      res.json(await resumoDiario(req.query.data));
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-// --- Controle ---
-app.post('/api/pausar', (req, res) => {
-  const db = getDb();
-  db.prepare("UPDATE config SET valor = 'true' WHERE chave = 'envios_pausados'").run();
-  res.json({ ok: true, status: 'pausado' });
-});
+  // --- Controle ---
+  app.post('/api/pausar', async (req, res) => {
+    try {
+      await db.setConfig('envios_pausados', 'true');
+      res.json({ ok: true, status: 'pausado' });
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-app.post('/api/retomar', (req, res) => {
-  const db = getDb();
-  db.prepare("UPDATE config SET valor = 'false' WHERE chave = 'envios_pausados'").run();
-  res.json({ ok: true, status: 'ativo' });
-});
+  app.post('/api/retomar', async (req, res) => {
+    try {
+      await db.setConfig('envios_pausados', 'false');
+      res.json({ ok: true, status: 'ativo' });
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-app.get('/api/status', (req, res) => {
-  const db = getDb();
-  const pausado = db.prepare("SELECT valor FROM config WHERE chave = 'envios_pausados'").get();
-  res.json({ pausado: pausado?.valor === 'true' });
-});
+  app.get('/api/status', async (req, res) => {
+    try {
+      const pausado = await db.getConfig('envios_pausados');
+      res.json({ pausado: pausado?.valor === 'true' });
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-app.post('/api/disparar', async (req, res) => {
-  try {
-    const resultado = await executarDisparo();
-    res.json(resultado);
-  } catch (err) {
-    res.status(500).json({ erro: err.message });
-  }
-});
+  app.post('/api/disparar', async (req, res) => {
+    try {
+      const resultado = await executarDisparo();
+      res.json(resultado);
+    } catch (err) {
+      res.status(500).json({ erro: err.message });
+    }
+  });
 
-// ==================== Frontend ====================
+  // ==================== Frontend ====================
 
-app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html>
+  app.get('/', (req, res) => {
+    res.send(`<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -284,9 +312,15 @@ app.get('/', (req, res) => {
   </script>
 </body>
 </html>`);
-});
+  });
 
-const PORT = process.env.DASHBOARD_PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Dashboard rodando em http://localhost:${PORT}`);
+  const PORT = process.env.DASHBOARD_PORT || 3000;
+  app.listen(PORT, () => {
+    console.log(`Dashboard rodando em http://localhost:${PORT}`);
+  });
+}
+
+startDashboard().catch(err => {
+  console.error('Erro ao iniciar dashboard:', err.message);
+  process.exit(1);
 });

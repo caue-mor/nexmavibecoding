@@ -3,11 +3,13 @@
  * Uso: npm run send
  */
 require('dotenv').config();
-const { initializeDatabase } = require('./db');
+const { getProvider } = require('./db-provider');
 const { executarDisparo } = require('./dispatcher');
 
 async function main() {
-  initializeDatabase();
+  const db = getProvider();
+  await db.initialize();
+  console.log(`Usando provider: ${db.name}\n`);
   console.log('Executando disparo manual...\n');
 
   const resultado = await executarDisparo();

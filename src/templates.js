@@ -1,4 +1,4 @@
-const { getDb } = require('./db');
+const { getProvider } = require('./db-provider');
 
 /**
  * Retorna o tipo de template baseado no dia da semana.
@@ -25,9 +25,8 @@ function isDiaUtil(dayOfWeek) {
 /**
  * Busca o template do banco e substitui variáveis
  */
-function montarMensagem(tipoDia, cliente) {
-  const db = getDb();
-  const row = db.prepare('SELECT mensagem FROM templates WHERE tipo_dia = ?').get(tipoDia);
+async function montarMensagem(tipoDia, cliente) {
+  const row = await getProvider().buscarTemplate(tipoDia);
 
   if (!row) {
     throw new Error(`Template não encontrado para tipo_dia: ${tipoDia}`);
@@ -39,19 +38,15 @@ function montarMensagem(tipoDia, cliente) {
 /**
  * Retorna todos os templates
  */
-function listarTemplates() {
-  const db = getDb();
-  return db.prepare('SELECT * FROM templates ORDER BY id').all();
+async function listarTemplates() {
+  return getProvider().listarTemplates();
 }
 
 /**
  * Atualiza um template
  */
-function atualizarTemplate(tipoDia, mensagem) {
-  const db = getDb();
-  return db.prepare(
-    "UPDATE templates SET mensagem = ?, atualizado_em = datetime('now', 'localtime') WHERE tipo_dia = ?"
-  ).run(mensagem, tipoDia);
+async function atualizarTemplate(tipoDia, mensagem) {
+  return getProvider().atualizarTemplate(tipoDia, mensagem);
 }
 
 module.exports = { getTipoDia, isDiaUtil, montarMensagem, listarTemplates, atualizarTemplate };
