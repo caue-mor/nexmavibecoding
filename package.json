@@ -8,7 +8,8 @@
     "send": "node src/send-now.js",
     "dashboard": "node src/dashboard.js",
     "test": "node src/test.js",
-    "init-db": "node src/init-db.js"
+    "init-db": "node src/init-db.js",
+    "setup-supabase": "node src/setup-supabase.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.100.0",
